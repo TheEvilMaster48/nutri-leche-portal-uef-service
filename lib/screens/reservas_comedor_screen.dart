@@ -23,8 +23,8 @@ import '../widget/qr_cedula.dart';
 /// la carga: se dibuja desde el primer momento y también sin internet (lo
 /// recupera de [QrStore]).
 ///
-/// Para reservar hay que estar a [SedeComedor.radioMetros] o menos de un
-/// comedor: la posición del teléfono decide si se envía a
+/// Para reservar hay que estar dentro del radio que devuelve el backend
+/// (`get_radio_reserva`) alrededor de un comedor: la posición del teléfono decide si se envía a
 /// `registrar_reservacu` o a `registrar_reservasa`.
 class ReservasComedorScreen extends StatefulWidget {
   const ReservasComedorScreen({super.key});
@@ -147,9 +147,20 @@ class _ReservasComedorScreenState extends State<ReservasComedorScreen> {
       );
     }
 
+    // El radio se consulta en cada intento: así un cambio en el backend se
+    // aplica sin reiniciar la app.
+    final radio = await _service.obtenerRadioReserva();
+    if (radio == null) {
+      return fallar(
+        'No se pudo consultar la distancia permitida al comedor. Revisa tu '
+        'conexión e inténtalo de nuevo.',
+      );
+    }
+
     final sede = SedeComedor.dentroDelRadio(
       posicion.latitude,
       posicion.longitude,
+      radioMetros: radio,
     );
     if (sede == null) {
       final cercana = SedeComedor.masCercana(
@@ -157,12 +168,12 @@ class _ReservasComedorScreenState extends State<ReservasComedorScreen> {
         posicion.longitude,
       );
       var mensaje =
-          'Debes estar a ${SedeComedor.radioMetros.toStringAsFixed(0)} m '
+          'Debes estar a ${radio.toStringAsFixed(0)} m '
           'o menos del comedor para reservar. Estás a '
           '${_formatoDistancia(cercana.metros)} del comedor '
           '${cercana.sede.codigo}.';
       // Con mala precisión el GPS puede dejar fuera a alguien que sí está ahí.
-      if (posicion.accuracy > SedeComedor.radioMetros) {
+      if (posicion.accuracy > radio) {
         mensaje +=
             ' La precisión del GPS es baja '
             '(±${posicion.accuracy.toStringAsFixed(0)} m); acércate a una '
@@ -179,6 +190,9 @@ class _ReservasComedorScreenState extends State<ReservasComedorScreen> {
     final resultado = await _service.registrarReserva(
       sede: sede,
       cedula: cedula,
+      latitud: posicion.latitude,
+      longitud: posicion.longitude,
+      precision: posicion.accuracy,
     );
     if (resultado == null) {
       return fallar(

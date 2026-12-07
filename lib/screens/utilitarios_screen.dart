@@ -31,7 +31,7 @@ class UtilitariosScreen extends StatefulWidget {
 
   @visibleForTesting
   static bool tieneModuloAlimentacion(Usuario? usuario) =>
-      tieneAcceso(usuario, 'APP-ALIMENTACION');
+      tieneAcceso(usuario, 'APP-REBRANDING');
 
   @override
   State<UtilitariosScreen> createState() => _UtilitariosScreenState();

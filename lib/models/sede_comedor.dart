@@ -4,7 +4,8 @@ import 'package:geolocator/geolocator.dart';
 ///
 /// Cada sede tiene su propio endpoint en `nfc` (el backend graba el centro
 /// según cuál se llame), así que la app decide a cuál enviar por la posición
-/// del teléfono: solo se reserva estando a [radioMetros] o menos del comedor.
+/// del teléfono: solo se reserva estando dentro del radio que devuelve el
+/// backend (`nfc/get_radio_reserva`) alrededor del comedor.
 class SedeComedor {
   final String codigo;
   final double latitud;
@@ -19,9 +20,6 @@ class SedeComedor {
     required this.longitud,
     required this.ruta,
   });
-
-  /// Distancia máxima al comedor para poder reservar.
-  static const double radioMetros = 50;
 
   static const List<SedeComedor> todas = [
     SedeComedor(
@@ -58,8 +56,12 @@ class SedeComedor {
     return (sede: mejor, metros: metros);
   }
 
-  /// La sede dentro de [radioMetros], o `null` si no hay ninguna tan cerca.
-  static SedeComedor? dentroDelRadio(double lat, double lng) {
+  /// La sede a [radioMetros] o menos, o `null` si no hay ninguna tan cerca.
+  static SedeComedor? dentroDelRadio(
+    double lat,
+    double lng, {
+    required double radioMetros,
+  }) {
     final cercana = masCercana(lat, lng);
     return cercana.metros <= radioMetros ? cercana.sede : null;
   }

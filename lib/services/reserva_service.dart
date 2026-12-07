@@ -17,15 +17,20 @@ import '../models/tipo_reserva_actual.dart';
 ///        → { error: true, message, proximoTipo, proximaHora, proximoManana }
 ///
 ///   POST $BASE_URL/nfc/registrar_reservacu | registrar_reservasa
-///        { qrCode: base64(cédula) }   ← el mismo contenido del QR del perfil
+///        { qrCode: base64(cédula),    ← el mismo contenido del QR del perfil
+///          latitud, longitud, precision }   ← solo para el log del backend
 ///        → { error, msg, nombre, img, pendiente? }   (ver [ResultadoReserva])
 ///
 ///   POST $BASE_URL/nfc/listar_reservas_pendientes
 ///        { qrCode: base64(cédula) }
 ///        → { error, msg, reservas: [...], total }   (ver [ReservaPendiente])
+///
+///   GET  $BASE_URL/nfc/get_radio_reserva
+///        → { error: false, radioMetros: 200 }
 class ReservaService {
   static const String rutaTipoActual = 'nfc/get_tipo_reservaActual';
   static const String rutaPendientes = 'nfc/listar_reservas_pendientes';
+  static const String rutaRadio = 'nfc/get_radio_reserva';
 
   final String baseUrl = Base().BASE_URL;
 
@@ -55,12 +60,39 @@ class ReservaService {
     }
   }
 
+  /// Distancia máxima (metros) al comedor para reservar, configurada en el
+  /// backend. `null` si no hubo respuesta usable.
+  Future<double?> obtenerRadioReserva() async {
+    final url = Uri.parse('$baseUrl$rutaRadio');
+
+    try {
+      final response = await http.get(url);
+
+      if (response.statusCode != 200) {
+        debugPrint("RADIO RESERVA: HTTP ${response.statusCode}");
+        return null;
+      }
+
+      final map = json.decode(response.body);
+      if (map is! Map<String, dynamic>) return null;
+
+      final radio = double.tryParse(map['radioMetros']?.toString() ?? '');
+      return radio != null && radio > 0 ? radio : null;
+    } catch (e) {
+      debugPrint("ERROR AL CONSULTAR RADIO RESERVA: $e");
+      return null;
+    }
+  }
+
   /// Registra la reserva del empleado en el comedor [sede].
   ///
   /// Devuelve `null` si no hubo respuesta usable del servidor.
   Future<ResultadoReserva?> registrarReserva({
     required SedeComedor sede,
     required String cedula,
+    required double latitud,
+    required double longitud,
+    required double precision,
   }) async {
     final url = Uri.parse('$baseUrl${sede.ruta}');
 
@@ -68,7 +100,14 @@ class ReservaService {
       final response = await http.post(
         url,
         headers: {"Content-Type": "application/json"},
-        body: jsonEncode({"qrCode": qrDeCedula(cedula)}),
+        // La ubicación la usa el backend solo para registrar en el log si
+        // el teléfono estaba dentro del radio.
+        body: jsonEncode({
+          "qrCode": qrDeCedula(cedula),
+          "latitud": latitud,
+          "longitud": longitud,
+          "precision": precision,
+        }),
       );
 
       if (response.statusCode != 200) {
